@@ -195,3 +195,23 @@ def test_vector_rotation_matches_matrix_form():
             ref[i] = y[i] if mu[i, 2] > 0 else y[i] * np.array([1., -1., -1.])
 
     np.testing.assert_allclose(vec, ref, atol=1e-12)
+
+
+def test_map_indices_single_cov_matches_logpdf_argmax():
+    """MAP shortcut equals the arg-max of log-likelihood plus log-prior."""
+    rng = np.random.default_rng(0)
+    n_features, n_means, n_samples = 12, 300, 400
+    a = rng.normal(size=(n_features, n_features))
+    sigma = a @ a.T + n_features * np.eye(n_features)
+    vals, vecs = np.linalg.eigh(sigma)
+    logdet = np.sum(np.log(vals))
+    whiten = vecs * np.sqrt(1. / vals)[:, None]
+    means = rng.normal(scale=3., size=(n_means, n_features))
+    noise = rng.normal(size=(n_samples, n_features)) @ np.linalg.cholesky(sigma).T
+    xs = means[rng.integers(n_means, size=n_samples)] + noise
+    log_prior = np.log(rng.dirichlet(np.ones(n_means)))
+
+    loglik = utils.multiple_logpdfs_vec_input_single_cov(xs, means, logdet, whiten)
+    expected = np.argmax(loglik + log_prior, axis=1)
+    np.testing.assert_array_equal(
+        utils.map_indices_single_cov(xs, means, whiten, log_prior), expected)

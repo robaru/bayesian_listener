@@ -362,7 +362,9 @@ class BayesianListener:
         """
         if use_cache and self.sofa_file is None:
             use_cache = False
-            UserWarning('Caching disabled since sofa file path unavailable')
+            warnings.warn(
+                'Caching disabled since sofa file path unavailable',
+                UserWarning, stacklevel=2)
 
         if spectral_range is None:
             spectral_range = [7e2, 18e3]
@@ -465,7 +467,9 @@ class BayesianListener:
         """
         if use_cache and self.sofa_file is None:
             use_cache = False
-            UserWarning('Caching disabled since sofa file path unavailable')
+            warnings.warn(
+                'Caching disabled since sofa file path unavailable',
+                UserWarning, stacklevel=2)
 
         if cache_dir is None:
             cache_dir = Path.cwd() / 'data' / 'preprocessed'

@@ -459,3 +459,13 @@ def test_fft_gammatone_accuracy():
         f"{np.max(np.abs(rms_fft - rms_iir)):.2e}, "
         f"max rel diff = {np.max(np.abs(rms_fft - rms_iir) / (np.abs(rms_iir) + 1e-12)):.2e}"
     )
+
+
+def test_in_memory_sofa_warns_caching_disabled():
+    """compute_target/compute_template warn that caching is off without a file path."""
+    sofa_data = sofar.read_sofa(get_sofa_file(), verbose=False)
+    am = BayesianListener(sofa_data)
+    with pytest.warns(UserWarning, match='Caching disabled'):
+        am.compute_target()
+    with pytest.warns(UserWarning, match='Caching disabled'):
+        am.compute_template()

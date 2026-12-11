@@ -8,8 +8,9 @@ Public sections:
   :func:`vbap_interpolate`.
 - **Inference helpers.**  Vectorised Gaussian log-pdf evaluators
   :func:`multiple_logpdfs_vec_input`,
-  :func:`multiple_logpdfs_vec_input_single_cov`, and
-  :func:`multiple_logpdfs_vec_input_single_cov_diagonal`.
+  :func:`multiple_logpdfs_vec_input_single_cov`,
+  :func:`multiple_logpdfs_vec_input_single_cov_diagonal`, and the MAP
+  shortcut :func:`map_indices_single_cov`.
 - **Caching.**  :func:`save_to_cache`, :func:`load_from_cache`,
   :func:`clear_cache`.
 """
@@ -840,6 +841,65 @@ def multiple_logpdfs_vec_input_single_cov(xs, means, logdet, Us):
             out[i, j] = normalizer - 0.5 * maha
 
     return out
+
+def map_indices_single_cov(xs, means, Us, log_prior):
+    r"""Maximum-a-posteriori mean index for each sample, shared covariance.
+
+    Returns the same indices as::
+
+        np.argmax(multiple_logpdfs_vec_input_single_cov(xs, means, logdet, Us)
+                  + log_prior, axis=1)
+
+    with two matrix products instead of a loop over all (sample, mean) pairs.
+
+    Let :math:`\mathbf{z} = \mathbf{x} \mathbf{U}` and
+    :math:`\mathbf{w}_m = \boldsymbol{\mu}_m \mathbf{U}`, where
+    :math:`\mathbf{U}\mathbf{U}^\top = \boldsymbol{\Sigma}^{-1}`. Then
+
+    .. math::
+
+        (\mathbf{x} - \boldsymbol{\mu}_m)^\top \boldsymbol{\Sigma}^{-1}
+        (\mathbf{x} - \boldsymbol{\mu}_m)
+        = \lVert \mathbf{z} - \mathbf{w}_m \rVert^2
+        = \lVert \mathbf{z} \rVert^2 - 2\, \mathbf{z} \cdot \mathbf{w}_m
+          + \lVert \mathbf{w}_m \rVert^2 .
+
+    In :math:`\log \mathcal{N}(\mathbf{x}; \boldsymbol{\mu}_m, \boldsymbol{\Sigma})
+    + \log p_m` the terms :math:`\lVert \mathbf{z} \rVert^2`,
+    :math:`\log \det \boldsymbol{\Sigma}` and :math:`D \log 2\pi` do not
+    depend on :math:`m`, hence
+
+    .. math::
+
+        \hat{m}(\mathbf{x}) = \arg\max_m \left(
+        \mathbf{z} \cdot \mathbf{w}_m - \tfrac{1}{2} \lVert \mathbf{w}_m \rVert^2
+        + \log p_m \right).
+
+    The cost per call is :math:`O(N M D)` (one product
+    :math:`\mathbf{Z}\mathbf{W}^\top`) instead of :math:`O(N M D^2)`.
+
+    Parameters
+    ----------
+    xs : :class:`numpy.ndarray`
+        Sample matrix of shape ``(n_samples, n_features)``.
+    means : :class:`numpy.ndarray`
+        Distribution means, shape ``(n_means, n_features)``.
+    Us : :class:`numpy.ndarray`
+        Whitening matrix, shape ``(n_features, n_features)``, with
+        ``Us @ Us.T`` equal to the inverse covariance (as passed to
+        :func:`multiple_logpdfs_vec_input_single_cov`).
+    log_prior : :class:`numpy.ndarray`
+        Log prior of each mean, shape ``(n_means,)``.
+
+    Returns
+    -------
+    :class:`numpy.ndarray`
+        Integer indices into ``means`` of shape ``(n_samples,)``.
+    """
+    zs = xs @ Us
+    ws = means @ Us
+    scores = zs @ ws.T + (log_prior - 0.5 * np.sum(ws * ws, axis=1))
+    return np.argmax(scores, axis=1)
 
 @jit(nopython=True, parallel=True)
 def multiple_logpdfs_vec_input_single_cov_diagonal(xs,

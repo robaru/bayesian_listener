@@ -609,8 +609,9 @@ class BayesianListener:
                 "Prior must be str ('uniform', 'horizontal') or numpy array.")
 
         template_num = template_feat.shape[0]
-        posterior = np.zeros((target_num, repetitions, template_num))
-        if not store_posterior:
+        if store_posterior:
+            posterior = np.zeros((target_num, repetitions, template_num))
+        else:
             posterior_idx = np.zeros(
                 (target_num, repetitions), dtype=np.int32)
 
@@ -619,6 +620,14 @@ class BayesianListener:
             for t in range(target_num):
                 ts = np.tile(target_feat[t, :], [repetitions, 1])
                 xs = ts + rng.normal(size=ts.shape) @ L.T
+                if not store_posterior:
+                    # Only the arg-max is returned. The normalisation steps
+                    # below (logsumexp, logaddexp with eps) are increasing
+                    # functions applied row-wise and do not move it, so the
+                    # MAP is taken directly from loglik + log(prior).
+                    posterior_idx[t, :] = utils.map_indices_single_cov(
+                        xs, template_feat, Us, np.log(prior))
+                    continue
                 loglik = utils.multiple_logpdfs_vec_input_single_cov(
                     xs, template_feat, logdet, Us).squeeze()
                 logpost = loglik + np.log(prior)
@@ -626,10 +635,7 @@ class BayesianListener:
                 logpost = np.logaddexp(
                     logpost, np.log(np.finfo(loglik.dtype).eps))
                 logpost = logpost - logsumexp(logpost, axis=1, keepdims=True)
-                if store_posterior:
-                    posterior[t, :, :] = logpost
-                else:
-                    posterior_idx[t, :] = np.argmax(logpost, axis=1)
+                posterior[t, :, :] = logpost
         else:
             for t in range(target_num):
                 # AWGN NOISE

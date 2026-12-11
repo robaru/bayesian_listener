@@ -459,3 +459,16 @@ def test_fft_gammatone_accuracy():
         f"{np.max(np.abs(rms_fft - rms_iir)):.2e}, "
         f"max rel diff = {np.max(np.abs(rms_fft - rms_iir) / (np.abs(rms_iir) + 1e-12)):.2e}"
     )
+
+
+def test_infer_map_matches_posterior_argmax():
+    """infer() indices equal the arg-max of the stored posterior, same seed."""
+    am = BayesianListener(get_sofa_file())
+    am.compute_template()
+    am.target = am.target[np.arange(0, am.target.features.shape[0], 20)]
+
+    posterior = am.infer(repetitions=20, store_posterior=True, seed=3)
+    indices = am.infer(repetitions=20, seed=3)
+
+    assert indices.shape == posterior.shape[:2]
+    np.testing.assert_array_equal(indices, np.argmax(posterior, axis=2))
